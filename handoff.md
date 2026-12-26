@@ -42,7 +42,7 @@ Supporting pieces:
 - The web preview works. It has five tabs: Cellar, Capture, Sommelier, Value, and Locations. Those tabs now run the implemented flows. Capture on web uses sample upright, tilted, and unreadable labels when a physical bottle or camera is unavailable.
 - Local setup notes are in `README.md`. Native app IDs are `com.winecellar.mvp`.
 
-Latest cloud commit at handoff: `59d5dc4` (`Add local development setup, native app IDs, and environment notes`) on `main`.
+Latest cloud commit before this handoff file: `59d5dc4` (`Add local development setup, native app IDs, and environment notes`) on `main`. This handoff was then committed on top of that history.
 
 ## 3. Mocked vs real
 
