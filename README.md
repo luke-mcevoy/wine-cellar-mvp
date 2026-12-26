@@ -1,19 +1,8 @@
 # Wine Cellar MVP
 
-Expo / React Native scaffold for a personal wine cellar app. This first slice is structure only: module boundaries, stub services, and TypeScript data models. Feature logic is not implemented yet.
+Expo / React Native app for a personal wine cellar. Photograph a bottle, keep an inventory, get sommelier guidance, track labeled storage locations, and review estimated cellar value.
 
-The product draft lives in `wine-cellar-mvp-prd.md`. Pre-build reviews are in `ux-audit.md` and `architecture-audit.md`.
-
-## What is here
-
-- Capture and OpenCV orientation gate stubs
-- End-to-end vision label reader stub
-- Cellar inventory stub
-- Sommelier layer stub
-- Value dashboard stub
-- Bottle status (`in_cellar` / `consumed`) stub
-- Human-labeled location tracking stub
-- Wine profile, price history, and storage location types
+The product draft is in `wine-cellar-mvp-prd.md`. Pre-build reviews are in `ux-audit.md` and `architecture-audit.md`.
 
 ## Run locally
 
@@ -22,13 +11,18 @@ npm install
 npx expo start
 ```
 
-Then open the app in Expo Go, an emulator, or press `w` for web.
+Press `w` for the web preview, or open the project in Expo Go.
 
-## Project layout
+## What works in this slice
 
-```
-src/app/                 Expo Router screens
-src/modules/             Feature modules and service interfaces
-src/types/               Bottle, wine profile, location, and price history types
-src/components/          Shared UI
-```
+- Capture flow with a vertical-bottle orientation check, then a mock vision read
+- Manual entry fallback when a label is unreadable
+- Cellar inventory with country, drink-or-hold, and drinking-window filters
+- Sommelier serving, decanting, pairings, and drink-or-hold rationale
+- Value dashboard with country totals and a price-history chart
+- Consume flow that keeps profile history
+- Location schematic and location picker
+
+Vision and enrichment calls are mocked so the app runs without API keys. Swap `src/modules/vision/mock.ts` and `src/modules/enrichment/mock.ts` when real services are available.
+
+A sample cellar is loaded on first launch so the web preview has bottles, locations, and price history to review.

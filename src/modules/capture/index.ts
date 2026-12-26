@@ -5,4 +5,6 @@ export type {
   OrientationCheckResult,
   OrientationState,
 } from "./types";
+export { captureService } from "./service";
+export { checkBottleOrientation } from "./opencv-orientation";
 export { captureStub } from "./stub";

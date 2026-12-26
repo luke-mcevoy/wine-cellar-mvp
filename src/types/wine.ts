@@ -111,6 +111,9 @@ export type BottleDraft = {
   captureMethod: CaptureMethod;
   labelConfidence?: number | null;
   notes?: string | null;
+  wineMix?: string | null;
+  style?: string | null;
+  estimatedPrice?: Money | null;
 };
 
 export function emptyWineProfile(): WineProfile {

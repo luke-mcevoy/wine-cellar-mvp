@@ -6,4 +6,5 @@ export type {
   ServingGuidance,
   SommelierBottleOutput,
 } from "./types";
+export { sommelierService } from "./service";
 export { sommelierStub } from "./stub";
