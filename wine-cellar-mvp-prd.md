@@ -54,7 +54,7 @@ They want to:
 - Marketplace, purchasing, price tracking, or investment valuation.
 - Social features, ratings feeds, or sharing a cellar.
 - Multi-user households, cellar staff roles, or restaurant inventory.
-- Rack maps, bin locations, or NFC/RFID bottle tracking.
+- Sensor, NFC/RFID, camera, or other automatic detection of where a bottle sits. MVP locations are labeled by the user.
 - Tasting notes, scoring, or a personal review journal beyond a short optional note.
 - Full recipe cooking mode (timers, step-by-step kitchen UI). Meal ideas are suggestions, not a recipe app.
 - Offline vision inference. Capture can work on device; label reading may require a network call.
@@ -271,6 +271,24 @@ If a wine record has quantity greater than 1, drinking or removing one bottle de
 
 Price history is for the collector’s own cellar view. It is not a market ticker or trading feed.
 
+### 5.14 Bottle location tracking
+
+For the first iteration, location is human-input only. The app does not use sensors or auto-detection to find a bottle.
+
+| ID | Requirement |
+| --- | --- |
+| FR-71 | The user can create and name storage locations, for example fridges in the basement, fridges upstairs, or several fridges next to each other. |
+| FR-72 | Locations are labeled and arranged in a 3D schematic view. The user places each location in that view and gives it a name such as “fridge one upstairs” or “fridge four downstairs”. |
+| FR-73 | The user can rename, rearrange, or remove a location in the schematic. Removing a location does not delete bottles; those bottles become unassigned until the user picks a new location. |
+| FR-74 | When entering or editing a bottle, the user assigns it to one labeled location with a location picker. |
+| FR-75 | Each bottle record stores a location reference to one of the user’s labeled locations. Location may be empty if the user has not assigned one yet. |
+| FR-76 | Bottle detail and the cellar inventory can show the assigned location name. |
+| FR-77 | Auto-detection of bottle position is out of scope for MVP. The app does not infer location from the camera, sensors, or the schematic beyond the user’s own labels and placement. |
+
+**UI surfaces**
+- **3D schematic:** a spatial view of the user’s storage. The user adds locations, names them, and arranges them to match the house, for example two fridges upstairs and four downstairs.
+- **Location picker:** shown during bottle entry and edit, listing the labeled locations from the schematic so the user can assign “fridge one upstairs”, “fridge four downstairs”, and so on.
+
 ---
 
 ## 6. Technical architecture overview
@@ -365,6 +383,7 @@ One record represents one wine in the cellar (same producer, vintage, and region
 | `country` | string or null | Country of origin, e.g. `Italy`, `France`. Used for portfolio value breakdown. From label, enrichment, or mapped from region |
 | `quantity` | integer | Bottles currently in the house. Default 1. Zero means consumed / removed from active inventory |
 | `status` | enum | `in_cellar` or `consumed`. New saves are `in_cellar`. Set to `consumed` automatically when the last bottle is drunk or removed. Consumed records keep full profile history |
+| `locationId` | string or null | Reference to a user-labeled storage location. Human-assigned only. Null if unassigned |
 | `photoUri` | string or null | Local path to the capture. Null if added manually without a photo |
 | `captureMethod` | enum | `vision` or `manual` |
 | `labelConfidence` | number or null | Model confidence when `captureMethod` is `vision` |
@@ -375,6 +394,22 @@ One record represents one wine in the cellar (same producer, vintage, and region
 | `notes` | string or null | Optional free text |
 | `createdAt` | datetime | When the record was added |
 | `updatedAt` | datetime | Last edit, quantity change, or consume |
+
+### Storage location
+
+Locations are created by the user and arranged in the 3D schematic. They are not detected automatically.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | string | Stable identifier referenced by `bottle.locationId` |
+| `name` | string | User label, e.g. `fridge one upstairs` or `fridge four downstairs` |
+| `schematicX` | number | Position in the 3D schematic |
+| `schematicY` | number | Position in the 3D schematic |
+| `schematicZ` | number | Position in the 3D schematic |
+| `createdAt` | datetime | When the location was labeled |
+| `updatedAt` | datetime | Last rename or rearrange |
+
+MVP stores one `locationId` per wine record. If quantity is greater than 1, those bottles share the assigned location.
 
 ### Wine profile
 
@@ -455,6 +490,7 @@ Example fluctuation: in March, Italian $4,000 / French $3,200 / others $800; in 
   "country": "Italy",
   "quantity": 3,
   "status": "in_cellar",
+  "locationId": "loc_fridge_1_upstairs",
   "photoUri": "file://bottles/b_1042.jpg",
   "captureMethod": "vision",
   "labelConfidence": 0.91,
