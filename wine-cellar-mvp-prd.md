@@ -557,3 +557,163 @@ A successful MVP lets the collector log bottles faster than typing, trust the in
 ## 10. MVP slice summary
 
 The first usable product is: hold the bottle upright, pass the OpenCV check, read producer / vintage / region with one vision model, confirm or type the details, see the bottle in the cellar with a drinking window, and ask the sommelier what to cook or what to open.
+
+---
+
+## 11. User flows
+
+This section is the pre-build map of how a collector moves through the app. Diamonds are decision points. The user can branch at camera permission, orientation, label readability, review edits, inventory filters, and consume confirmation.
+
+### 11.1 App map
+
+```mermaid
+flowchart TD
+  launch[First launch / open app] --> onboard{First launch?}
+  onboard -->|Yes| onboarding[Onboarding: camera, cellar, sommelier]
+  onboard -->|No| home[Cellar home]
+  onboarding --> home
+
+  home --> capture[Capture a bottle]
+  home --> inventory[Browse cellar inventory]
+  home --> dashboard[Value dashboard]
+  home --> manualAdd[Manual text entry]
+
+  capture --> inventory
+  manualAdd --> inventory
+  inventory --> detail[Bottle detail and wine profile]
+  detail --> consume[Consume or remove bottle]
+  consume --> inventory
+  inventory --> dashboard
+  dashboard --> inventory
+```
+
+### 11.2 Onboarding / first launch
+
+```mermaid
+flowchart TD
+  start[Open app for the first time] --> welcome[Welcome: log bottles, see what is ready, get pairings]
+  welcome --> camPerm{Grant camera access?}
+  camPerm -->|Yes| emptyCellar[Empty cellar home]
+  camPerm -->|No| camDenied[Explain camera need]
+  camDenied --> emptyCellar
+  emptyCellar --> firstAction{What next?}
+  firstAction -->|Photograph a bottle| captureFlow[Go to capture flow]
+  firstAction -->|Type a bottle| manualFlow[Go to manual entry]
+  firstAction -->|Look around| emptyState[Empty inventory: add first bottle]
+```
+
+On later launches, skip welcome and land on cellar home. If the cellar already has in-cellar bottles, home shows inventory.
+
+### 11.3 Capture a new bottle
+
+```mermaid
+flowchart TD
+  openCam[Open camera] --> perm{Camera permitted?}
+  perm -->|No| fallbackManual[Offer manual text entry]
+  perm -->|Yes| live[Live preview]
+  live --> orient{OpenCV: bottle vertical?}
+  orient -->|No| guide[Hold the bottle upright]
+  guide --> live
+  orient -->|Yes| still[Capture still image]
+  still --> vision[Vision model reads label]
+  vision --> readable{Label readable enough?}
+
+  readable -->|No| unread[Tell user label is not readable]
+  unread --> retryOrManual{Retry photo or type details?}
+  retryOrManual -->|Retry| live
+  retryOrManual -->|Manual| manualForm[Enter producer, vintage, region]
+
+  readable -->|Yes| review[Review producer, vintage, region]
+  review --> edit{User edits fields?}
+  edit -->|Yes| review
+  edit -->|No / confirm| qty[Confirm quantity]
+  manualForm --> qty
+
+  qty --> save[Save bottle: status in cellar]
+  save --> enrich[Wine profile enrichment]
+  enrich --> sources[Vision or external: mix, style, price, vintage quality, critic rating, drinking window]
+  sources --> somm[Sommelier outputs]
+  somm --> serve[Serving temperature and decanting time]
+  somm --> pair[Food pairings]
+  somm --> drinkHold[Drink now or Hold, with rationale]
+  serve --> detail[Bottle detail]
+  pair --> detail
+  drinkHold --> detail
+  detail --> inv[Appears in cellar inventory]
+```
+
+Decision points on this path:
+- Camera permission denied → manual entry, no capture.
+- Bottle not vertical → capture stays blocked.
+- Label not readable enough → retry or manual text entry. No silent low-confidence save.
+- User can edit extracted fields before save.
+- Enrichment or sommelier fields may remain unknown; save is not blocked.
+
+### 11.4 Browse cellar inventory
+
+```mermaid
+flowchart TD
+  openInv[Open cellar inventory] --> onlyIn[Show only status: in cellar]
+  onlyIn --> empty{Any in-cellar bottles?}
+  empty -->|No| emptyInv[Empty state: capture or type a bottle]
+  empty -->|Yes| list[List producer, vintage, region, quantity, window, drink-or-hold badge]
+  list --> filter{Apply filter?}
+  filter -->|Country| byCountry[Filter by country of origin]
+  filter -->|Status / drink-or-hold| byStatus[Filter Drink now or Hold]
+  filter -->|Drinking window| byWindow[Filter Hold / Ready / Past peak]
+  filter -->|Search| byText[Search producer, region, vintage]
+  filter -->|None| list
+  byCountry --> list
+  byStatus --> list
+  byWindow --> list
+  byText --> list
+  list --> tap[Open bottle detail]
+  tap --> profile[Wine profile, serving guidance, pairings, drink-or-hold rationale]
+  profile --> actions{Next?}
+  actions -->|Ask sommelier| somm[Pairings or meal ideas]
+  actions -->|Edit| editBottle[Edit identity, quantity, price, profile]
+  actions -->|Consume| consumeFlow[Go to consume flow]
+  actions -->|Back| list
+```
+
+Inventory never lists consumed bottles. Those remain in history with full profile data.
+
+### 11.5 Value dashboard
+
+```mermaid
+flowchart TD
+  openDash[Open value dashboard] --> totals[Total estimated worth of in-cellar bottles]
+  totals --> unpriced[Show unpriced bottle count]
+  totals --> byCountry[Breakdown by country: Italy, France, others]
+  byCountry --> chart[Fluctuation chart: country value over months or years]
+  chart --> history{Price history available?}
+  history -->|Yes| plot[Plot Italian vs French vs other value over time]
+  history -->|Sparse| plotSparse[Plot from first price record forward]
+  plot --> override{User updates a bottle price?}
+  plotSparse --> override
+  override -->|Yes| newRecord[Append manual price-history record]
+  newRecord --> totals
+  override -->|No| stay[Stay on dashboard]
+  stay --> backInv[Return to inventory]
+```
+
+Only **in cellar** bottles count toward total worth, country breakdown, and the current end of the fluctuation chart. Price history may come from capture, periodic re-enrichment, or manual updates.
+
+### 11.6 Consume a bottle
+
+```mermaid
+flowchart TD
+  detail[Bottle detail or inventory action] --> ask{Drink or remove from cellar?}
+  ask -->|Cancel| detail
+  ask -->|Confirm| qty{Quantity greater than 1?}
+  qty -->|Yes| dec[Decrement quantity]
+  dec --> stillIn[Status stays in cellar]
+  stillIn --> inv[Remains in active inventory]
+  qty -->|No / last bottle| consumed[Status changes: in cellar to consumed]
+  consumed --> keep[Retain full profile history]
+  keep --> hide[Remove from active inventory]
+  hide --> value[Drop from value dashboard totals]
+  value --> hist[Still readable in consumed history]
+```
+
+Decision points: cancel leaves the bottle unchanged; quantity above 1 only decrements; the last bottle flips status to consumed and leaves the active cellar.
