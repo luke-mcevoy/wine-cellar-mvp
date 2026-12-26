@@ -28,7 +28,11 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "prebuild": "expo prebuild",
+    "ios:build": "expo run:ios",
+    "android:build": "expo run:android"
   },
   "private": true
 }
