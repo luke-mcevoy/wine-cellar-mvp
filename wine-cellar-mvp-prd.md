@@ -252,6 +252,25 @@ This is a personal inventory summary. It is not a marketplace, live price ticker
 
 If a wine record has quantity greater than 1, drinking or removing one bottle decrements quantity and leaves status **in cellar** until the last bottle is removed. Status then becomes **consumed / drank**.
 
+### 5.13 Historical price tracking and fluctuation analysis
+
+| ID | Requirement |
+| --- | --- |
+| FR-64 | Each bottle stores a price history: timestamped estimated-price records. |
+| FR-65 | The current `estimatedPrice` on the wine profile is the latest price-history record. Earlier records are kept when the estimate changes. |
+| FR-66 | Price history can be populated from the initial capture estimate, from periodic re-enrichment, or from a manual price update. |
+| FR-67 | A periodic re-enrichment pass may refresh estimated prices for in-cellar bottles and append a new history record when the value changes. Cadence is an open question. |
+| FR-68 | The value dashboard shows how the total sum of wine value per country has fluctuated over time within the user’s collection, for example Italian wine value vs French wine value vs other countries across months or years. |
+| FR-69 | Fluctuation analysis uses price history for bottles that count toward cellar value. Only **in cellar** bottles contribute to the current totals; historical points use the prices recorded at those times. |
+| FR-70 | If a bottle has only one price record, the chart still plots that value from the record date forward until a later change. Bottles with no price history are omitted from the fluctuation series and remain in the unpriced count. |
+
+**UI surface.** The value dashboard adds a fluctuation chart or timeline view:
+- One series per country group: Italian wine, French wine, and others
+- Time axis in months or years, depending on how much history exists
+- Current country totals remain visible above or beside the chart
+
+Price history is for the collector’s own cellar view. It is not a market ticker or trading feed.
+
 ---
 
 ## 6. Technical architecture overview
@@ -377,6 +396,22 @@ Stored on each bottle as `wineProfile`. Best drinking window uses the bottle’s
 | `drinkOrHold` | enum or null | `drink_now` or `hold`. Core sommelier output. Null if window is unknown |
 | `drinkOrHoldRationale` | string or null | Short rationale tied to the best drinking window and current age / vintage |
 | `profileSources` | object | Per-field source: `vision`, `external`, `sommelier`, `manual`, or `unknown` |
+| `priceHistory` | array | Timestamped price records for this bottle. See below |
+
+### Price history
+
+Each bottle has a `priceHistory` list. Records are append-only for MVP.
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | string | Stable identifier for the price record |
+| `bottleId` | string | Parent bottle record |
+| `amount` | number | Estimated price at this point in time |
+| `currency` | string | Currency of `amount` |
+| `recordedAt` | datetime | When this estimate was stored |
+| `source` | enum | `vision`, `re_enrichment`, or `manual` |
+
+The wine profile’s `estimatedPrice` mirrors the newest history record. A new record is written on first estimate, on periodic re-enrichment when the price changes, and on manual override.
 
 ### Derived (not stored, or stored as a cache)
 
@@ -397,8 +432,11 @@ Not a stored bottle field. Computed from current inventory when the value dashbo
 | `pricedBottleCount` | Sum of `quantity` for **in cellar** bottles included in the total |
 | `unpricedBottleCount` | Sum of `quantity` for **in cellar** bottles with null `estimatedPrice` |
 | `currency` | MVP displays one currency. Mixed-currency handling is an open question |
+| `valueByCountryOverTime` | For each time bucket (month or year), sum of `amount * quantity` grouped by `country`, using the latest price-history record at or before that bucket for each bottle |
 
 Example breakdown: Italian wine $4,200, French wine $3,100, others $850, total $8,150, with 6 bottles unpriced.
+
+Example fluctuation: in March, Italian $4,000 / French $3,200 / others $800; in December, Italian $4,200 / French $3,100 / others $850.
 
 ### Identity and duplicates
 
@@ -450,7 +488,25 @@ Example breakdown: Italian wine $4,200, French wine $3,100, others $850, total $
       "foodPairings": "sommelier",
       "drinkOrHold": "sommelier",
       "drinkOrHoldRationale": "sommelier"
-    }
+    },
+    "priceHistory": [
+      {
+        "id": "ph_1",
+        "bottleId": "b_1042",
+        "amount": 78,
+        "currency": "USD",
+        "recordedAt": "2026-03-01T12:00:00Z",
+        "source": "re_enrichment"
+      },
+      {
+        "id": "ph_2",
+        "bottleId": "b_1042",
+        "amount": 85,
+        "currency": "USD",
+        "recordedAt": "2026-12-01T12:00:00Z",
+        "source": "manual"
+      }
+    ]
   },
   "notes": null,
   "createdAt": "2026-12-26T16:00:00Z",
