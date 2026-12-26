@@ -238,6 +238,20 @@ Drink now maps to bottles inside or past the best drinking window. Hold maps to 
 
 This is a personal inventory summary. It is not a marketplace, live price ticker, or investment product.
 
+### 5.12 Bottle status tracking
+
+| ID | Requirement |
+| --- | --- |
+| FR-57 | Each bottle record has a `status` field with at least two states: **in cellar** and **consumed / drank**. |
+| FR-58 | New bottles are saved with status **in cellar**. |
+| FR-59 | When the user removes a bottle from the cellar — drinks it or takes it out — the app updates status automatically. If quantity reaches zero, status becomes **consumed / drank**. |
+| FR-60 | A consumed bottle leaves the active cellar inventory and retains its full profile history, including identity, wine profile, photo, and serving guidance. |
+| FR-61 | The cellar inventory view shows only bottles with **in cellar** status. |
+| FR-62 | The value dashboard counts only **in cellar** bottles toward total estimated worth and the country breakdown. Consumed bottles do not contribute to cellar value. |
+| FR-63 | Consumed records remain readable from history so the user can review what was in the cellar. They are not deleted on consume. |
+
+If a wine record has quantity greater than 1, drinking or removing one bottle decrements quantity and leaves status **in cellar** until the last bottle is removed. Status then becomes **consumed / drank**.
+
 ---
 
 ## 6. Technical architecture overview
@@ -331,6 +345,7 @@ One record represents one wine in the cellar (same producer, vintage, and region
 | `region` | string | Required. Appellation or region as read or typed |
 | `country` | string or null | Country of origin, e.g. `Italy`, `France`. Used for portfolio value breakdown. From label, enrichment, or mapped from region |
 | `quantity` | integer | Bottles currently in the house. Default 1. Zero means consumed / removed from active inventory |
+| `status` | enum | `in_cellar` or `consumed`. New saves are `in_cellar`. Set to `consumed` automatically when the last bottle is drunk or removed. Consumed records keep full profile history |
 | `photoUri` | string or null | Local path to the capture. Null if added manually without a photo |
 | `captureMethod` | enum | `vision` or `manual` |
 | `labelConfidence` | number or null | Model confidence when `captureMethod` is `vision` |
@@ -368,8 +383,8 @@ Stored on each bottle as `wineProfile`. Best drinking window uses the bottle’s
 | Field | Rule |
 | --- | --- |
 | `windowStatus` | `unknown` if years are null; `hold` if current year &lt; `drinkFromYear`; `ready` if current year is inside the window; `past_peak` if current year &gt; `drinkToYear` |
-| `inInventory` | `quantity > 0` |
-| `lineValue` | `estimatedPrice.amount * quantity` when price is present; otherwise unpriced |
+| `inInventory` | `status == in_cellar` and `quantity > 0` |
+| `lineValue` | `estimatedPrice.amount * quantity` when price is present and status is `in_cellar`; otherwise unpriced or excluded |
 
 ### Portfolio value aggregation
 
@@ -377,10 +392,10 @@ Not a stored bottle field. Computed from current inventory when the value dashbo
 
 | Aggregate | Rule |
 | --- | --- |
-| `totalEstimatedWorth` | Sum of `lineValue` for in-inventory bottles that have `estimatedPrice` |
-| `valueByCountry` | Same sum, grouped by `country`. Bottles with unknown country roll into `Others` / unknown |
-| `pricedBottleCount` | Sum of `quantity` for bottles included in the total |
-| `unpricedBottleCount` | Sum of `quantity` for in-inventory bottles with null `estimatedPrice` |
+| `totalEstimatedWorth` | Sum of `lineValue` for **in cellar** bottles that have `estimatedPrice`. Consumed bottles are excluded |
+| `valueByCountry` | Same sum, grouped by `country`, **in cellar** bottles only. Bottles with unknown country roll into `Others` / unknown |
+| `pricedBottleCount` | Sum of `quantity` for **in cellar** bottles included in the total |
+| `unpricedBottleCount` | Sum of `quantity` for **in cellar** bottles with null `estimatedPrice` |
 | `currency` | MVP displays one currency. Mixed-currency handling is an open question |
 
 Example breakdown: Italian wine $4,200, French wine $3,100, others $850, total $8,150, with 6 bottles unpriced.
@@ -401,6 +416,7 @@ Example breakdown: Italian wine $4,200, French wine $3,100, others $850, total $
   "region": "Barolo",
   "country": "Italy",
   "quantity": 3,
+  "status": "in_cellar",
   "photoUri": "file://bottles/b_1042.jpg",
   "captureMethod": "vision",
   "labelConfidence": 0.91,
